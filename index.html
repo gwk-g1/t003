@@ -83,8 +83,7 @@ body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f9eafa;color
 <script>
 /* 资源路径：将自己的视频、回复音频放在 assets/ 并按需修改 */
 const CONFIG = {
-  video: "./assets/video.mp4",
-  replyAudio: "./assets/reply.mp3"
+  video: "./assets/video.mp4"
 };
 
 /*
@@ -103,24 +102,92 @@ const SOUND_EFFECTS = {
 const soundEffectPlayers = {};
 
 /** 播放指定音效：playMyEffect("reply1") / playMyEffect("reply2") ... */
+/** 播放指定音效：playMyEffect("reply1") / playMyEffect("reply2") ... */
 function playMyEffect(soundName) {
   const soundPath = SOUND_EFFECTS[soundName];
+
   if (!soundPath) {
     console.warn("[自定义音效] 未找到音效：", soundName);
     return;
   }
 
-  // 每种音效复用自己的 Audio 对象；再次触发时从头播放。
+  // 获取当前音效播放器
   let player = soundEffectPlayers[soundName];
+
   if (!player) {
     player = new Audio(soundPath);
     soundEffectPlayers[soundName] = player;
   }
 
-  try {
-    player.pause();
-    player.currentTime = 0;
-  } catch (e) {}
+  // 如果同一个音效正在播放，忽略重复触发
+  if (!player.paused && !player.ended) {
+    console.log("[自定义音效] 忽略重复播放：", soundName);
+    return;
+  }
+
+  // 播放新音效前，停止其他所有正在播放的自定义音效
+  Object.keys(soundEffectPlayers).forEach(name => {
+    const otherPlayer = soundEffectPlayers[name];
+
+    if (otherPlayer !== player) {
+      otherPlayer.pause();
+      otherPlayer.currentTime = 0;
+    }
+  });
+
+  // 从头播放当前音效
+  player.currentTime = 0;
+
+  player.play().catch(error => {
+    console.warn("[自定义音效] 播放失败：", soundName, error);
+  });
+}
+const soundLastTriggerTime = {};
+
+function playMyEffect(soundName) {
+  const soundPath = SOUND_EFFECTS[soundName];
+
+  if (!soundPath) {
+    console.warn("[自定义音效] 未找到音效：", soundName);
+    return;
+  }
+
+  const now = Date.now();
+
+  // 800毫秒内重复触发，直接忽略
+  if (
+    soundLastTriggerTime[soundName] &&
+    now - soundLastTriggerTime[soundName] < 800
+  ) {
+    console.log("[自定义音效] 忽略短时间重复触发：", soundName);
+    return;
+  }
+
+  soundLastTriggerTime[soundName] = now;
+
+  let player = soundEffectPlayers[soundName];
+
+  if (!player) {
+    player = new Audio(soundPath);
+    soundEffectPlayers[soundName] = player;
+  }
+
+  // 停止其他自定义音效
+  Object.keys(soundEffectPlayers).forEach(name => {
+    const otherPlayer = soundEffectPlayers[name];
+
+    if (otherPlayer !== player) {
+      otherPlayer.pause();
+      otherPlayer.currentTime = 0;
+    }
+  });
+
+  // 当前音效正在播放则不重复播放
+  if (!player.paused && !player.ended) {
+    return;
+  }
+
+  player.currentTime = 0;
 
   player.play().catch(error => {
     console.warn("[自定义音效] 播放失败：", soundName, error);
@@ -232,10 +299,10 @@ function playMyEffect(soundName) {
    if(night.classList.contains("off"))return;
    $("hint").textContent="欢迎回来！";showToast("收到！这就开灯～");
    playMyEffect("reply4");
-   reply.pause();reply.currentTime=0;let finished=false;
-   const reveal=()=>{if(finished)return;finished=true;clearTimeout(replyTimer);night.classList.add("off");$("wallGlow").style.opacity="1";cycleCharacter()};
-   reply.onended=reveal;reply.onerror=()=>{showToast("回复音频未能加载，直接开灯");reveal()};
-   reply.play().catch(e=>{console.warn("[回复音频] 播放失败：",e);showToast("回复音频被浏览器拦截，请先点击页面任意位置");replyTimer=setTimeout(reveal,500)});
+
+  night.classList.add("off");
+  $("wallGlow").style.opacity="1";
+  cycleCharacter();
  }
  console.log(11);
  setTimeout(() => {
